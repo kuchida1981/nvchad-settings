@@ -23,8 +23,17 @@ jobs:
           args: --check .
 
   startup:
+    # The stable job must stay named "startup": the repository ruleset requires
+    # that exact check name.
+    name: ${{ matrix.neovim == 'stable' && 'startup' || format('startup-{0}', matrix.neovim) }}
     runs-on: ubuntu-latest
     needs: [lint, stylua]
+    # nightly is an early warning only; it must not block merging.
+    continue-on-error: ${{ matrix.neovim == 'nightly' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim: [stable, nightly]
 
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +42,7 @@ jobs:
         uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
-          version: stable
+          version: ${{ matrix.neovim }}
 
       # Neovim reads its config from stdpath("config"), not from the checkout.
       - name: Place config at ~/.config/nvim
@@ -47,3 +56,7 @@ jobs:
       # Neovim exits 0 even on Lua errors, so the script calls :cquit itself.
       - name: Startup smoke test
         run: nvim --headless -c "luafile .github/scripts/smoke.lua" -c qa
+
+      # Same reason: :checkhealth reports ERROR entries without a failing exit code.
+      - name: Health check
+        run: nvim --headless -c "luafile .github/scripts/checkhealth.lua" -c qa
