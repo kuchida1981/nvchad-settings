@@ -12,6 +12,12 @@ local ignored = {
   "bin/luarocks} not installed",
 }
 
+-- A report entry looks like "- ERROR ..." (older Neovim) or "- ❌ ERROR ..."
+-- (newer); matching the label avoids false hits like "NO_ERROR_FLAG".
+local function is_error(line)
+  return line:match "^%s*%-%s+[^%a]*ERROR%f[%A]" ~= nil
+end
+
 local function is_ignored(line)
   for _, pattern in ipairs(ignored) do
     if line:find(pattern, 1, true) then
@@ -32,7 +38,7 @@ end
 
 local function wait_for_report()
   local last, stable = nil, 0
-  vim.wait(30000, function()
+  local settled_in_time = vim.wait(30000, function()
     local lines, settled = report_lines()
     local snapshot = table.concat(lines, "\n")
     if settled and snapshot == last then
@@ -43,19 +49,23 @@ local function wait_for_report()
     last = snapshot
     return stable >= 3
   end, 200)
-  return (report_lines())
+  return (report_lines()), settled_in_time
 end
 
 for _, name in ipairs(targets) do
   vim.cmd("checkhealth " .. name)
-  local lines = wait_for_report()
+  local lines, settled_in_time = wait_for_report()
+
+  if not settled_in_time then
+    table.insert(failures, ("checkhealth %s did not finish within 30s"):format(name))
+  end
 
   if vim.bo.filetype ~= "checkhealth" or #lines == 0 then
     table.insert(failures, ("checkhealth %s produced no report"):format(name))
   end
 
   for _, line in ipairs(lines) do
-    if line:find("ERROR", 1, true) and not is_ignored(line) then
+    if is_error(line) and not is_ignored(line) then
       table.insert(failures, ("[%s] %s"):format(name, vim.trim(line)))
     end
   end
