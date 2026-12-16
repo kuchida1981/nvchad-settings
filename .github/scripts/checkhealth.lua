@@ -5,6 +5,22 @@
 local targets = { "lazy" }
 local failures = {}
 
+-- Known-benign ERROR lines (plain-text substrings). No plugin here uses
+-- luarocks, but lazy.nvim reports an ERROR when luarocks is missing, which
+-- is the case on CI runners.
+local ignored = {
+  "bin/luarocks} not installed",
+}
+
+local function is_ignored(line)
+  for _, pattern in ipairs(ignored) do
+    if line:find(pattern, 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
 -- Newer Neovim versions run :checkhealth asynchronously, so the buffer is
 -- still empty right after the command returns. Wait until its content stops
 -- changing (and is non-trivial) before inspecting it.
@@ -39,7 +55,7 @@ for _, name in ipairs(targets) do
   end
 
   for _, line in ipairs(lines) do
-    if line:find("ERROR", 1, true) then
+    if line:find("ERROR", 1, true) and not is_ignored(line) then
       table.insert(failures, ("[%s] %s"):format(name, vim.trim(line)))
     end
   end
