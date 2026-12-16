@@ -34,6 +34,8 @@ return {
       },
       -- Completion is provided by the built-in obsidian-ls LSP server
       -- (completion.nvim_cmp is deprecated).
+      -- Default min_chars is 2, which yields no candidates for a bare `[[`.
+      completion = { min_chars = 0 },
       picker = { name = "telescope.nvim" },
       -- Mirror the vault's own Obsidian settings (.obsidian/templates.json and
       -- .obsidian/daily-notes.json); the plugin does not read them.
