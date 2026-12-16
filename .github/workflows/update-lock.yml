@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   update:
@@ -41,15 +42,15 @@ jobs:
       - name: Health check
         run: nvim --headless -c "luafile .github/scripts/checkhealth.lua" -c qa
 
-      # Pull requests created with GITHUB_TOKEN do not trigger other workflows,
-      # so the required checks (lint, stylua, startup) would never run on them.
-      # Set the LOCK_UPDATE_TOKEN secret (a PAT or GitHub App token that can
-      # create pull requests) to have them run; otherwise this falls back to
-      # GITHUB_TOKEN and the PR needs its checks triggered manually.
+      # Pull requests created with GITHUB_TOKEN do not trigger pull_request
+      # workflows, so the required checks (lint, stylua, startup) would never
+      # run. workflow_dispatch is exempt from that rule: run test.yml on the PR
+      # branch, and its results attach to the PR head commit under the same
+      # check names.
       - name: Create pull request
+        id: pr
         uses: peter-evans/create-pull-request@v8
         with:
-          token: ${{ secrets.LOCK_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
           add-paths: lazy-lock.json
           branch: chore/update-lazy-lock
           commit-message: "chore: Update lazy-lock.json"
@@ -60,3 +61,9 @@ jobs:
 
             The smoke test and health check passed with these versions on
             Neovim stable. Review the `lazy-lock.json` diff for major changes.
+
+      - name: Run required checks on the PR branch
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test.yml --ref "${{ steps.pr.outputs.pull-request-branch }}"
