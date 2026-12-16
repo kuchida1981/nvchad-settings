@@ -1,5 +1,5 @@
 -- Vault location. Override with $OBSIDIAN_VAULT if the vault lives elsewhere.
-local vault = os.getenv "OBSIDIAN_VAULT" or (os.getenv "HOME" .. "/Obsidian")
+local vault = os.getenv "OBSIDIAN_VAULT" or (os.getenv "HOME" .. "/Documents/Obsidian/Vault")
 
 ---@type NvPluginSpec[]
 return {
@@ -14,6 +14,15 @@ return {
       "BufNewFile " .. vault .. "/*.md",
     },
     dependencies = { "nvim-lua/plenary.nvim" },
+    init = function()
+      -- obsidian.nvim's UI (checkboxes, links, callouts) needs conceallevel 1/2.
+      vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
+        pattern = vault .. "/*.md",
+        callback = function()
+          vim.opt_local.conceallevel = 2
+        end,
+      })
+    end,
     ---@module "obsidian"
     ---@type obsidian.config
     opts = {
@@ -21,9 +30,18 @@ return {
       workspaces = {
         { name = "main", path = vault },
       },
-      -- nvim-cmp is what NvChad ships; picker follows telescope.
-      completion = { nvim_cmp = true, min_chars = 2 },
+      -- Completion is provided by the built-in obsidian-ls LSP server
+      -- (completion.nvim_cmp is deprecated).
       picker = { name = "telescope.nvim" },
+      -- Mirror the vault's own Obsidian settings (.obsidian/templates.json and
+      -- .obsidian/daily-notes.json); the plugin does not read them.
+      templates = { folder = "templates" },
+      daily_notes = {
+        folder = "daily",
+        date_format = "YYYY/MM/YYYY-MM-DD",
+        template = "daily.md",
+        workdays_only = false,
+      },
     },
   },
 }
