@@ -5,9 +5,34 @@
 local targets = { "lazy" }
 local failures = {}
 
+-- Newer Neovim versions run :checkhealth asynchronously, so the buffer is
+-- still empty right after the command returns. Wait until its content stops
+-- changing (and is non-trivial) before inspecting it.
+local function report_lines()
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local settled = #lines > 1 and not lines[1]:find("Running healthchecks", 1, true)
+  return lines, settled
+end
+
+local function wait_for_report()
+  local last, stable = nil, 0
+  vim.wait(30000, function()
+    local lines, settled = report_lines()
+    local snapshot = table.concat(lines, "\n")
+    if settled and snapshot == last then
+      stable = stable + 1
+    else
+      stable = 0
+    end
+    last = snapshot
+    return stable >= 3
+  end, 200)
+  return (report_lines())
+end
+
 for _, name in ipairs(targets) do
   vim.cmd("checkhealth " .. name)
-  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local lines = wait_for_report()
 
   if vim.bo.filetype ~= "checkhealth" or #lines == 0 then
     table.insert(failures, ("checkhealth %s produced no report"):format(name))
