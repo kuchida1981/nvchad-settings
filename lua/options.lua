@@ -7,7 +7,7 @@ local g = vim.g
 opt.wrap = false
 opt.cursorline = true
 opt.shell = "fish"
-opt.wildignore:remove("*/tmp/*")
+opt.wildignore:remove "*/tmp/*"
 opt.background = "dark"
 opt.termguicolors = true
 
@@ -20,6 +20,9 @@ opt.grepformat = "%f:%l:%c:%m,%f:%l:%m"
 
 -- python
 g.loaded_python3_provider = 1
-g.python3_host_prog = os.getenv("PYENV_ROOT") .. "/versions/neovim/bin/python"
+local pyenv_root = os.getenv "PYENV_ROOT"
+if pyenv_root then
+  g.python3_host_prog = pyenv_root .. "/versions/neovim/bin/python"
+end
 
-vim.cmd('runtime! plugin/gzip.vim')
+vim.cmd "runtime! plugin/gzip.vim"

@@ -92,6 +92,7 @@ local C = {
 
 -- Each art uses only fixed-width ASCII / Box Drawing / Block Elements
 -- so alignment stays rock-solid across all terminal fonts.
+-- stylua: ignore start
 local arts = {
   {
     name = "Neovim Neon",
@@ -250,6 +251,7 @@ local arts = {
     },
   },
 }
+-- stylua: ignore end
 
 local fortunes = {
   {
