@@ -1,0 +1,44 @@
+name: mason-check
+
+# Verifies that every tool in lua/plugins/mason.lua (ensure_installed) can
+# still be resolved and installed. Too slow and network-bound for every PR, so
+# it runs weekly. A failed scheduled run is reported to the repository admins
+# by GitHub's default workflow-failure notification.
+on:
+  schedule:
+    # Every Monday 10:00 JST
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mason:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+
+      - name: Place config at ~/.config/nvim
+        run: |
+          mkdir -p ~/.config
+          ln -s "$GITHUB_WORKSPACE" ~/.config/nvim
+
+      - name: Restore plugins from lazy-lock.json
+        run: nvim --headless "+Lazy! restore" +qa
+
+      # Neovim exits 0 even on Lua errors, so the script calls :cquit itself.
+      - name: Install Mason packages
+        run: nvim --headless -c "luafile .github/scripts/mason_install.lua" -c qa
+
+      - name: Show Mason log
+        if: failure()
+        run: tail -n 100 ~/.local/state/nvim/mason.log || true
