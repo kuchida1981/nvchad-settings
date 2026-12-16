@@ -16,7 +16,9 @@ return {
     dependencies = { "nvim-lua/plenary.nvim" },
     init = function()
       -- obsidian.nvim's UI (checkboxes, links, callouts) needs conceallevel 1/2.
-      vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
+      -- The plugin checks it on the first BufEnter after loading, so set it on
+      -- BufEnter too (BufWinEnter alone fires too late).
+      vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType" }, {
         pattern = vault .. "/*.md",
         callback = function()
           vim.opt_local.conceallevel = 2
