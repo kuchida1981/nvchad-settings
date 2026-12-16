@@ -1,9 +1,5 @@
 name: test
-on:
-  pull_request:
-  # update-lock dispatches this for its PR branch; PRs created with
-  # GITHUB_TOKEN do not trigger pull_request workflows.
-  workflow_dispatch:
+on: pull_request
 
 jobs:
   lint:
