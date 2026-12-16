@@ -352,26 +352,44 @@ local function get_greeting()
   end
 end
 
+local function run_git(args, cwd, timeout_ms)
+  local cmd = vim.list_extend({ "git" }, args)
+  local ok, obj = pcall(vim.system, cmd, { text = true, cwd = cwd })
+  if not ok then
+    return nil
+  end
+  local res = obj:wait(timeout_ms)
+  if not res or res.code ~= 0 then
+    return nil
+  end
+  return res.stdout or ""
+end
+
 local function get_git_info()
+  if fn.executable "git" ~= 1 then
+    return nil
+  end
+
   local cwd = fn.getcwd()
   local git_dir = vim.fs.find(".git", { path = cwd, upward = true })[1]
   if not git_dir then
     return nil
   end
 
-  local branch_res = vim.system({ "git", "rev-parse", "--abbrev-ref", "HEAD" }, { text = true, cwd = cwd }):wait()
-  if branch_res.code ~= 0 then
+  local branch_out = run_git({ "rev-parse", "--abbrev-ref", "HEAD" }, cwd, 300)
+  if not branch_out then
     return nil
   end
-  local branch = vim.trim(branch_res.stdout or "")
+  local branch = vim.trim(branch_out)
   if branch == "" then
     return nil
   end
 
-  local status_res = vim.system({ "git", "status", "--porcelain" }, { text = true, cwd = cwd }):wait()
-  local dirty = 0
-  if status_res.code == 0 and status_res.stdout and status_res.stdout ~= "" then
-    for _ in status_res.stdout:gmatch "[^\r\n]+" do
+  local status_out = run_git({ "status", "--porcelain" }, cwd, 500)
+  local dirty = nil
+  if status_out then
+    dirty = 0
+    for _ in status_out:gmatch "[^\r\n]+" do
       dirty = dirty + 1
     end
   end
@@ -506,10 +524,12 @@ function M.build()
   }
   if git then
     table.insert(ws_row, { txt = "   󰘬 " .. git.branch, hl = "NvDashGitBranch" })
-    if git.dirty > 0 then
-      table.insert(ws_row, { txt = string.format("  ● %d changed", git.dirty), hl = "NvDashGitDirty" })
-    else
-      table.insert(ws_row, { txt = "  ✓ clean", hl = "NvDashGitClean" })
+    if git.dirty ~= nil then
+      if git.dirty > 0 then
+        table.insert(ws_row, { txt = string.format("  ● %d changed", git.dirty), hl = "NvDashGitDirty" })
+      else
+        table.insert(ws_row, { txt = "  ✓ clean", hl = "NvDashGitClean" })
+      end
     end
   end
   table.insert(buttons, ws_row)
