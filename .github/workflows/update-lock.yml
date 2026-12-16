@@ -1,0 +1,69 @@
+name: update-lock
+
+on:
+  schedule:
+    # Every Monday 09:00 JST
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+
+      - name: Place config at ~/.config/nvim
+        run: |
+          mkdir -p ~/.config
+          ln -s "$GITHUB_WORKSPACE" ~/.config/nvim
+
+      - name: Install plugins from the current lock
+        run: nvim --headless "+Lazy! restore" +qa
+
+      - name: Update plugins (rewrites lazy-lock.json)
+        run: nvim --headless "+Lazy! update" +qa
+
+      # Only propose an update that still starts up cleanly.
+      - name: Startup smoke test
+        run: nvim --headless -c "luafile .github/scripts/smoke.lua" -c qa
+
+      - name: Health check
+        run: nvim --headless -c "luafile .github/scripts/checkhealth.lua" -c qa
+
+      # Pull requests created with GITHUB_TOKEN do not trigger pull_request
+      # workflows, so the required checks (lint, stylua, startup) would never
+      # run. workflow_dispatch is exempt from that rule: run test.yml on the PR
+      # branch, and its results attach to the PR head commit under the same
+      # check names.
+      - name: Create pull request
+        id: pr
+        uses: peter-evans/create-pull-request@v8
+        with:
+          add-paths: lazy-lock.json
+          branch: chore/update-lazy-lock
+          commit-message: "chore: Update lazy-lock.json"
+          title: "chore: Update lazy-lock.json"
+          labels: dependencies
+          body: |
+            Weekly plugin update by `Lazy! update`.
+
+            The smoke test and health check passed with these versions on
+            Neovim stable. Review the `lazy-lock.json` diff for major changes.
+
+      - name: Run required checks on the PR branch
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test.yml --ref "${{ steps.pr.outputs.pull-request-branch }}"
